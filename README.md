@@ -1,4 +1,4 @@
-# trunkload - PostgreSQL Performance Analysis Demo
+# trunkload - PostgreSQL Performance Analysis Demo (E-commerce Demo Database)
 
 This demo provides a comprehensive test environment for analyzing PostgreSQL query performance with realistic data at scale. It creates a complete e-commerce database schema with 1 million records per table and includes various queries that demonstrate common performance issues.
 
