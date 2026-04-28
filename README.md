@@ -1,172 +1,108 @@
 # trunkload - PostgreSQL Performance Analysis Demo (E-commerce Demo Database)
 
-This demo provides a comprehensive test environment for analyzing PostgreSQL query performance with realistic data at scale. It creates a complete e-commerce database schema with 1 million records per table and includes various queries that demonstrate common performance issues.
+This is a demo e-commerce database containing approximately 1 million transactions, designed for testing and development purposes.
 
-## Overview
+## Database Contents
 
-The demo consists of three main components:
-- **Schema Setup**: Creates tables with proper relationships and indexes
-- **Data Generation**: Populates tables with 1M realistic records each
-- **Performance Testing**: Provides 15 test queries with various optimization opportunities
+The database includes:
+- Customer data
+- Product catalog
+- Order transactions
+- Payment records
+- Inventory tracking
 
-## Quick Start
+## Loading into PostgreSQL
 
-### Prerequisites
-- PostgreSQL server running and accessible
-- `psql` command-line tool installed
-- Sufficient disk space (approximately 2-3 GB for the full dataset)
+To load this database into PostgreSQL using `psql`, follow these steps:
 
-### Setup Instructions
-
-1. **Connect to PostgreSQL**
+1. **Create a new database** (optional):
    ```bash
-   psql -h localhost -U your_username -d your_database
+   createdb ecom_demo
    ```
 
-2. **Create the Schema**
+2. **Load the schema**:
    ```bash
-   psql -h localhost -U your_username -d your_database -f test/test_schema.sql
+   psql -d ecom_demo -f sql/ecom_schema.sql
    ```
 
-3. **Load Sample Data** (This will take several minutes)
+3. **Load the data**:
    ```bash
-   psql -h localhost -U your_username -d your_database -f test/data.sql
+   psql -d ecom_demo -f sql/ecom_data.sql
    ```
 
-4. **Run Performance Tests**
-   ```bash
-   psql -h localhost -U your_username -d your_database -f test/test_queries.sql
-   ```
+## Alternative: Load everything at once
 
-5. **Test connections**
+You can also load schema and data in a single command:
 ```bash
-uv run ./connections.py 
+psql -d ecom_demo -f sql/ecom_schema.sql -f sql/ecom_data.sql
 ```
 
-## Database Schema
+## Database Load Generator
 
-The demo creates a realistic e-commerce database with the following tables:
+The `load_generator.py` script generates database load by running random queries from the `queries.json` file. This is useful for performance testing and monitoring.
 
-### Tables Structure
-- **categories** (1M records) - Product categories
-- **products** (1M records) - Product catalog with category relationships
-- **customers** (1M records) - Customer information with various statuses
-- **orders** (1M records) - Order history with multiple statuses
-- **order_items** (1M records) - Individual items within orders
+### Running with uv
 
-### Key Features
-- Proper foreign key relationships
-- Realistic data distribution
-- Multiple indexes for common query patterns
-- Custom enum types for status fields
-- Automatic timestamp updates via triggers
+The load generator is designed to be run with `uv` for easy dependency management:
 
-## Test Queries
+```bash
+# Run continuous load (default mode)
+uv run load_generator.py --host localhost --database ecom_demo --user postgres
 
-The `test_queries.sql` file contains 15 different queries that demonstrate common performance issues:
+# Run with custom settings
+uv run load_generator.py --mode continuous --interval 0.5 --max-queries 100
 
-1. **Missing Index** - Full table scan on date columns
-2. **Inefficient Join Order** - Large table joins without proper filtering
-3. **Subquery vs JOIN** - Correlated subqueries that should be JOINs
-4. **Missing Composite Index** - Multiple WHERE conditions without supporting indexes
-5. **Inefficient LIKE Patterns** - Leading wildcards preventing index usage
-6. **Unnecessary DISTINCT** - DISTINCT on already unique columns
-7. **Inefficient GROUP BY** - Grouping without supporting indexes
-8. **Complex Subqueries** - Nested queries that can be optimized
-9. **Missing FK Indexes** - Foreign key columns without indexes
-10. **Inefficient ORDER BY** - Sorting without supporting indexes
-11. **Functions in WHERE** - Column functions preventing index usage
-12. **Cartesian Products** - Missing join conditions
-13. **Inefficient UNION** - UNION instead of UNION ALL
-14. **Redundant Joins** - Multiple joins to the same table
-15. **Deep Pagination** - Large OFFSET causing performance issues
+# Run concurrent load with multiple threads
+uv run load_generator.py --mode concurrent --threads 8 --duration 120
 
-## Performance Analysis
-
-Each query in the test suite is designed to highlight specific optimization opportunities:
-
-### Common Issues Demonstrated
-- Missing or inefficient indexes
-- Poor join strategies
-- Suboptimal query structure
-- Unnecessary operations
-- Pagination problems
-
-### Expected Optimizations
-- Index recommendations
-- Query rewriting suggestions
-- Join order improvements
-- Alternative approaches for complex operations
-
-## Data Characteristics
-
-The generated data includes:
-- **Realistic Names**: Common first/last names and email domains
-- **Geographic Distribution**: US cities, states, and ZIP codes
-- **Temporal Patterns**: Orders and registrations spread over realistic timeframes
-- **Status Distribution**: Realistic distribution of order and customer statuses
-- **Price Ranges**: Varied product pricing from $1 to $1000
-- **Inventory Levels**: Stock quantities from 0 to 1000
-
-## Usage Tips
-
-### Performance Monitoring
-```sql
--- Enable query timing
-\timing on
-
--- Show query execution plans
-EXPLAIN ANALYZE your_query_here;
-
--- Monitor active queries
-SELECT * FROM pg_stat_activity WHERE state = 'active';
+# Run a single random query
+uv run load_generator.py --mode single
 ```
 
-### Index Analysis
-```sql
--- Check index usage
-SELECT schemaname, tablename, indexname, idx_scan, idx_tup_read, idx_tup_fetch
-FROM pg_stat_user_indexes
-ORDER BY idx_scan DESC;
+### Load Generator Modes
 
--- Find unused indexes
-SELECT schemaname, tablename, indexname, idx_scan
-FROM pg_stat_user_indexes
-WHERE idx_scan = 0;
+- **Single**: Execute one random query and exit
+- **Continuous**: Run queries at regular intervals (default: 1 second)
+- **Concurrent**: Run multiple threads simultaneously for stress testing
+
+### Command Line Options
+
+- `--host`: Database host (default: localhost)
+- `--port`: Database port (default: 5432)
+- `--database`: Database name (default: ecom_demo)
+- `--user`: Database user (default: postgres)
+- `--password`: Database password (or set DB_PASSWORD env var)
+- `--mode`: Load generation mode (single/continuous/concurrent)
+- `--interval`: Seconds between queries in continuous mode
+- `--max-queries`: Maximum number of queries to run
+- `--threads`: Number of concurrent threads
+- `--duration`: Duration for concurrent mode (seconds)
+
+### Example Usage
+
+```bash
+# Generate light load for 5 minutes
+uv run load_generator.py --mode continuous --interval 2.0 --duration 300
+
+# Stress test with 10 concurrent threads
+uv run load_generator.py --mode concurrent --threads 10 --duration 60
+
+# Run exactly 50 queries with 0.5s intervals
+uv run load_generator.py --mode continuous --interval 0.5 --max-queries 50
 ```
 
-### Table Statistics
-```sql
--- Update table statistics
-ANALYZE;
+## Requirements
 
--- Check table sizes
-SELECT 
-    schemaname,
-    tablename,
-    pg_size_pretty(pg_total_relation_size(schemaname||'.'||tablename)) as size
-FROM pg_tables 
-WHERE schemaname = 'public'
-ORDER BY pg_total_relation_size(schemaname||'.'||tablename) DESC;
-```
+- PostgreSQL 12 or higher
+- Python 3.13+ with uv package manager
+- Sufficient disk space (approximately 500MB for the full dataset)
+- Memory: At least 2GB RAM recommended for optimal performance
 
-## Cleanup
+The project uses `psycopg` (version 3) for modern PostgreSQL connectivity and is managed with `uv` and `pyproject.toml`.
 
-To remove all demo data and tables:
-```sql
-DROP TABLE IF EXISTS order_items;
-DROP TABLE IF EXISTS orders;
-DROP TABLE IF EXISTS customers;
-DROP TABLE IF EXISTS products;
-DROP TABLE IF EXISTS categories;
-DROP TYPE IF EXISTS customer_status;
-DROP TYPE IF EXISTS order_status;
-DROP FUNCTION IF EXISTS update_updated_at_column();
-```
+## Usage Notes
 
-## Notes
-
-- Data generation may take 10-15 minutes depending on your system
-- The full dataset requires approximately 2-3 GB of disk space
-- Some queries are intentionally inefficient for demonstration purposes
-- Always run `ANALYZE` after loading data to update query planner statistics
+- The dataset contains realistic but synthetic data
+- Perfect for testing queries, performance optimization, and application development
+- All sensitive data has been anonymized
+- The load generator uses queries with known performance issues for realistic testing scenarios
